@@ -63,6 +63,17 @@ description: "企业债务分析看板生成器。读取Excel全量企业数据�
 
 ---
 
+## 脚本文件
+
+所有 Python 脚本位于 `scripts/` 目录：
+
+| 脚本 | 对应步骤 | 说明 |
+|------|----------|------|
+| [scripts/process_data.py](file:///d:/gitnew/.trae/skills/debt-dashboard/scripts/process_data.py) | 步骤1 + 步骤2 | 读取 Excel → 计算排名/派生数据 → 输出 JSON |
+| [scripts/generate_dashboard.py](file:///d:/gitnew/.trae/skills/debt-dashboard/scripts/generate_dashboard.py) | 步骤3 | 读取 JSON → 调用 build-dashboard 模板 → 生成 HTML 看板 |
+
+---
+
 ## 核心流程（三步走）
 
 ```
@@ -78,7 +89,9 @@ description: "企业债务分析看板生成器。读取Excel全量企业数据�
 
 ## 步骤1：Excel 读取 → JSON 转换
 
-### 1.1 Excel 汇总表结构
+**脚本**：`scripts/process_data.py`（第1部分）
+
+### Excel 汇总表结构
 
 用户提供一张 Excel 表，包含所有企业的债务明细，字段如下：
 
@@ -101,36 +114,19 @@ description: "企业债务分析看板生成器。读取Excel全量企业数据�
 | non_standard_flag | 文本 | 是否非标（是/否） |
 | is_new_drawdown | 文本 | 是否今年新提款（是/否） |
 
-### 1.2 Python 读取脚本
+### 处理逻辑
 
-```python
-import pandas as pd
-import json
-from datetime import datetime
-
-def read_excel_to_json(file_path):
-    df = pd.read_excel(file_path)
-    df = df.fillna('')
-    
-    enterprises = {}
-    for name, group in df.groupby('enterprise_name'):
-        records = group.to_dict('records')
-        enterprises[name] = {
-            'enterprise_name': name,
-            'district': records[0]['district'],
-            'tier': records[0]['tier'],
-            'report_period': records[0]['report_period'],
-            'debt_records': records
-        }
-    
-    return list(enterprises.values())
-```
+1. 用 pandas 读取 Excel，按 `enterprise_name` 分组
+2. 每家企业提取基本信息 + 债务明细记录
+3. 输出 JSON 结构，供步骤2 使用
 
 ---
 
 ## 步骤2：自动排名计算与派生数据
 
-### 2.1 计算内容
+**脚本**：`scripts/process_data.py`（第2部分）
+
+### 计算内容
 
 | 计算项 | 说明 |
 |--------|------|
@@ -145,120 +141,7 @@ def read_excel_to_json(file_path):
 | 高成本统计 | 利率≥5%和≥7%的笔数、金额 |
 | 新提款非标 | 今年新提款非标金额、平均成本、明细 |
 
-### 2.2 排名计算脚本
-
-```python
-def calculate_rankings(all_enterprises):
-    # 全市排名
-    sorted_city = sorted(all_enterprises, key=lambda x: x['total_balance'], reverse=True)
-    for i, ent in enumerate(sorted_city):
-        ent['city_rank'] = i + 1
-        ent['city_total'] = sum(e['total_balance'] for e in all_enterprises)
-    
-    # 按区县分组排名
-    districts = {}
-    for ent in all_enterprises:
-        d = ent['district']
-        districts.setdefault(d, []).append(ent)
-    for d_name, d_ents in districts.items():
-        sorted_d = sorted(d_ents, key=lambda x: x['total_balance'], reverse=True)
-        for i, ent in enumerate(sorted_d):
-            ent['district_rank'] = i + 1
-            ent['district_total'] = sum(e['total_balance'] for e in d_ents)
-    
-    # 按档次分组排名
-    tiers = {}
-    for ent in all_enterprises:
-        t = ent['tier']
-        tiers.setdefault(t, []).append(ent)
-    for t_name, t_ents in tiers.items():
-        sorted_t = sorted(t_ents, key=lambda x: x['total_balance'], reverse=True)
-        for i, ent in enumerate(sorted_t):
-            ent['tier_rank'] = i + 1
-            ent['tier_total'] = sum(e['total_balance'] for e in t_ents)
-            ent['tier_count'] = len(t_ents)
-    
-    return all_enterprises
-```
-
-### 2.3 派生数据计算
-
-```python
-def calculate_derived_data(enterprise):
-    records = enterprise['debt_records']
-    total = sum(r['debt_balance'] for r in records)
-    
-    # 加权平均利率
-    weighted_rate = sum(r['debt_balance'] * r['rate'] for r in records) / total if total > 0 else 0
-    
-    # 短期占比
-    short = sum(r['debt_balance'] for r in records if r['short_term_flag'] == '是')
-    
-    # 非标占比
-    non_std = sum(r['debt_balance'] for r in records if r['non_standard_flag'] == '是')
-    
-    # 高成本统计
-    high_cost_5 = [r for r in records if r['rate'] >= 5]
-    high_cost_7 = [r for r in records if r['rate'] >= 7]
-    
-    # 还款时间表
-    from datetime import datetime
-    from collections import defaultdict
-    now = datetime.now()
-    periods = {'3个月内': 90, '3-6个月': 180, '6-12个月': 365, '1-3年': 1095, '3-5年': 1825, '5年以上': float('inf')}
-    schedule = defaultdict(float)
-    for r in records:
-        days_left = (datetime.strptime(r['end_date'], '%Y-%m-%d') - now).days
-        for period, days in periods.items():
-            if days_left <= days:
-                schedule[period] += r['debt_balance']
-                break
-    
-    # 银行分析
-    banks = defaultdict(lambda: {'balance': 0, 'rates': []})
-    for r in records:
-        bn = r['bank_name']
-        banks[bn]['balance'] += r['debt_balance']
-        banks[bn]['rates'].append(r['rate'])
-    bank_list = sorted(banks.items(), key=lambda x: x[1]['balance'], reverse=True)[:10]
-    
-    # 利率区间
-    rate_ranges = {'4%以下': 0, '4-5%': 0, '5-6%': 0, '6-7%': 0, '7%以上': 0}
-    for r in records:
-        rt = r['rate']
-        if rt < 4: rate_ranges['4%以下'] += r['debt_balance']
-        elif rt < 5: rate_ranges['4-5%'] += r['debt_balance']
-        elif rt < 6: rate_ranges['5-6%'] += r['debt_balance']
-        elif rt < 7: rate_ranges['6-7%'] += r['debt_balance']
-        else: rate_ranges['7%以上'] += r['debt_balance']
-    
-    # 期限结构
-    term_structure = {'1年内': 0, '1-3年': 0, '3-5年': 0, '5年以上': 0}
-    for r in records:
-        days = (datetime.strptime(r['end_date'], '%Y-%m-%d') - now).days
-        years = days / 365
-        if years <= 1: term_structure['1年内'] += r['debt_balance']
-        elif years <= 3: term_structure['1-3年'] += r['debt_balance']
-        elif years <= 5: term_structure['3-5年'] += r['debt_balance']
-        else: term_structure['5年以上'] += r['debt_balance']
-    
-    return {
-        'total_balance': total,
-        'weighted_rate': round(weighted_rate, 2),
-        'short_term_ratio': round(short / total * 100, 1) if total > 0 else 0,
-        'non_standard_ratio': round(non_std / total * 100, 1) if total > 0 else 0,
-        'high_cost_5_count': len(high_cost_5),
-        'high_cost_5_amount': sum(r['debt_balance'] for r in high_cost_5),
-        'high_cost_7_count': len(high_cost_7),
-        'high_cost_7_amount': sum(r['debt_balance'] for r in high_cost_7),
-        'repayment_schedule': dict(schedule),
-        'bank_analysis': bank_list,
-        'rate_ranges': rate_ranges,
-        'term_structure': term_structure
-    }
-```
-
-### 2.4 输出 JSON 结构
+### 输出 JSON 结构
 
 ```json
 {
@@ -293,6 +176,8 @@ def calculate_derived_data(enterprise):
 ---
 
 ## 步骤3：HTML 看板生成（★ 调用 build-dashboard 专业 Skill）
+
+**脚本**：`scripts/generate_dashboard.py`
 
 ### 3.0 调用 build-dashboard
 
@@ -419,13 +304,13 @@ def calculate_derived_data(enterprise):
 ## 完整执行流程
 
 1. 用户上传 Excel 文件或指定路径
-2. **【步骤1】** 用 Python 读取 Excel，转换为 JSON（debt-dashboard 自身完成）
+2. **【步骤1】** 运行 `scripts/process_data.py` 读取 Excel，转换为 JSON（debt-dashboard 自身完成）
 3. **【步骤2】** 自动计算全市/全区/本档次排名（debt-dashboard 自身完成）
 4. 计算还款时间表、银行分析、利率区间、期限结构等派生数据
 5. 根据数据 + 触发条件生成综合分析结论
 6. **【步骤3】★ 调用 build-dashboard 专业 Skill**（通过 Skill 工具）
    - 获取 Base HTML 模板、CSS 样式系统、Chart.js 图表模式
-   - 基于 build-dashboard 模板定制债务专用模块
+   - 运行 `scripts/generate_dashboard.py` 基于 build-dashboard 模板定制债务专用模块
    - 注入 JSON 数据，生成最终 HTML 看板
 7. 保存为 `.html` 文件，告知用户路径
 
