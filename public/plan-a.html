@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>课程报名 · Plan A</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --paper: #f7f5f1;
+      --paper-deep: #efece5;
+      --ink: #1a1a1a;
+      --ink-soft: #6b665f;
+      --accent: #b4502e;
+      --line: #ddd8cf;
+      --error: #b3261e;
+      --success: #2e6b3d;
+      --radius: 6px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Newsreader", "Songti SC", serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 64px 32px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 72px;
+      align-items: start;
+    }
+    /* 左侧编辑区 */
+    .intro { padding-top: 28px; }
+    .intro .kicker {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .intro h1 {
+      font-family: "Fraunces", "Songti SC", serif;
+      font-weight: 600;
+      font-size: 52px;
+      line-height: 1.08;
+      margin: 14px 0 22px;
+    }
+    .intro h1 .accent-underline {
+      position: relative;
+      white-space: nowrap;
+    }
+    .intro h1 .accent-underline::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 4px;
+      height: 2px;
+      background: var(--accent);
+    }
+    .intro .desc {
+      font-size: 17px;
+      line-height: 1.7;
+      color: var(--ink-soft);
+      max-width: 38ch;
+    }
+    .intro .meta {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      color: var(--ink-soft);
+      letter-spacing: 0.02em;
+    }
+    /* 右侧表单卡 */
+    .card {
+      background: #fdfcf9;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 40px 38px;
+      box-shadow: 0 1px 0 rgba(26,26,26,0.03);
+    }
+    .field { margin-bottom: 30px; }
+    .field .num {
+      font-family: "Fraunces", serif;
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 0.14em;
+    }
+    .field label {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      margin-bottom: 10px;
+    }
+    .field label .required { color: var(--error); }
+    .field input {
+      width: 100%;
+      height: 50px;
+      padding: 0 2px;
+      font-family: "Newsreader", serif;
+      font-size: 19px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      outline: none;
+      transition: border-color 0.15s ease-out;
+    }
+    .field input:focus { border-bottom-color: var(--ink); }
+    .field .error-tip {
+      display: none;
+      font-size: 13px;
+      color: var(--error);
+      margin-top: 8px;
+    }
+    .field.has-error .error-tip { display: block; }
+    .field.has-error input { border-bottom-color: var(--error); }
+    .btn-submit {
+      width: 100%;
+      height: 52px;
+      background: var(--ink);
+      color: #f7f5f1;
+      border: none;
+      border-radius: 2px;
+      font-family: "Newsreader", serif;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: background 0.15s ease-out, transform 0.1s ease-out;
+    }
+    .btn-submit:hover { background: #000; }
+    .btn-submit:active { transform: translateY(1px); }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result {
+      display: none;
+      margin-top: 22px;
+      padding: 14px 16px;
+      font-size: 15px;
+      text-align: center;
+      border-radius: var(--radius);
+    }
+    .result.success { background: #eef4ee; color: var(--success); }
+    .result.error { background: #fbf0ef; color: var(--error); }
+    .result.show { display: block; }
+    /* 响应式 */
+    @media (max-width: 820px) {
+      .wrap { grid-template-columns: 1fr; gap: 24px; padding: 36px 20px; }
+      .intro h1 { font-size: 40px; }
+      .intro .desc { max-width: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="intro">
+      <div class="kicker">Editions · 2026</div>
+      <h1>课程<span class="accent-underline">报名</span></h1>
+      <p class="desc">
+        填写下方信息，完成报名。提交后我们将在 1 个工作日内与你确认，
+        未收到回复请检查手机号是否填写正确。
+      </p>
+      <p class="meta">提交时间由系统记录 · 报名状态：新提交</p>
+    </section>
+
+    <section class="card">
+      <form id="registerForm" novalidate>
+        <div class="field" id="group-name">
+          <label for="name"><span class="num">01</span> 姓名 <span class="required">*</span></label>
+          <input id="name" type="text" placeholder="请输入姓名" autocomplete="name" />
+          <p class="error-tip">请填写姓名</p>
+        </div>
+        <div class="field" id="group-phone">
+          <label for="phone"><span class="num">02</span> 手机号 <span class="required">*</span></label>
+          <input id="phone" type="tel" placeholder="请输入手机号" autocomplete="tel" />
+          <p class="error-tip">请填写手机号</p>
+        </div>
+        <div class="field">
+          <label for="city"><span class="num">03</span> 城市</label>
+          <input id="city" type="text" placeholder="请输入所在城市" autocomplete="address-level2" />
+        </div>
+        <button type="submit" class="btn-submit" id="btnSubmit">提交报名</button>
+      </form>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
+
+  <script>
+    const form = document.getElementById('registerForm');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const result = document.getElementById('result');
+    const nameInput = document.getElementById('name');
+    const phoneInput = document.getElementById('phone');
+    const cityInput = document.getElementById('city');
+    const groupName = document.getElementById('group-name');
+    const groupPhone = document.getElementById('group-phone');
+
+    function showResult(message, isSuccess) {
+      result.textContent = message;
+      result.className = 'result show ' + (isSuccess ? 'success' : 'error');
+    }
+    function setError(group, hasError) {
+      group.classList.toggle('has-error', hasError);
+    }
+    nameInput.addEventListener('input', () => setError(groupName, false));
+    phoneInput.addEventListener('input', () => setError(groupPhone, false));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      result.className = 'result';
+      let valid = true;
+      if (!nameInput.value.trim()) { setError(groupName, true); valid = false; }
+      if (!phoneInput.value.trim()) { setError(groupPhone, true); valid = false; }
+      if (!valid) return;
+
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = '提交中……';
+      try {
+        const resp = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: nameInput.value.trim(),
+            phone: phoneInput.value.trim(),
+            city: cityInput.value.trim(),
+          }),
+        });
+        const data = await resp.json();
+        if (data.success) {
+          showResult('报名成功', true);
+          form.reset();
+        } else {
+          showResult(data.message || '报名失败，请稍后重试', false);
+        }
+      } catch (err) {
+        showResult('网络异常，请稍后重试', false);
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = '提交报名';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "course-registration",
+  "version": "1.0.0",
+  "description": "课程报名网页：前端表单 + Express 后端写入飞书多维表格",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
